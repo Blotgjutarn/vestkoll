@@ -1,0 +1,196 @@
+import { compute, k4Rows } from './engine.js';
+import { createRates } from './rates.js';
+import { buildSru, latin1 } from './sru.js';
+import { parseCsv, toCsv } from './csv.js';
+
+const T = {
+  sv: {
+    h1: 'K4 och förmånsvärde för RSU och ESPP – utan att ladda upp något',
+    lead: 'För dig som bor i Sverige och får aktier från ett amerikanskt aktieprogram (Schwab, E*TRADE/Morgan Stanley at Work, Fidelity, Computershare). Lägg in vestningar, ESPP-köp och försäljningar så räknar Vestkoll ut förmånsvärdet, omkostnadsbeloppet med genomsnittsmetoden och K4-raderna i kronor – och skapar en SRU-fil för Skatteverkets filöverföring.',
+    b1: 'Allt räknas i din webbläsare', b2: 'Riksbankens dagskurser', b3: 'Varje omräkning visas',
+    evTitle: '1. Dina händelser',
+    evHelp: 'VEST = RSU som vestat (antal brutto, marknadsvärde per aktie, ev. aktier som hållits inne för skatt). ESPP = köp i aktiesparplan (köpkurs och marknadsvärde på köpdagen). SELL = försäljning (även sell-to-cover). BUY = vanligt köp. HOLDING = aktier du redan hade, med känt omkostnadsbelopp i kronor (t.ex. från tidigare år eller samma aktie på en svensk depå utanför ISK). Belopp per aktie i USD om inget annat anges.',
+    add: '+ Lägg till rad', example: 'Visa exempel', clear: 'Rensa', exportCsv: 'Spara som CSV',
+    csvTitle: 'Klistra in eller läs in CSV', csvHelp: 'Kolumner: type,date,symbol,shares,fmv,price,fees,withheldShares,sekRate,currency,costSek. Komma, semikolon eller tabb fungerar.',
+    importCsv: 'Läs in', year: 'Inkomstår', names: 'Namn på aktien (valfritt, SYMBOL=Namn; ...)',
+    cols: { type: 'Typ', date: 'Datum', symbol: 'Symbol', shares: 'Antal', fmv: 'Marknadsvärde/aktie', price: 'Kurs/aktie', fees: 'Avgift', withheldShares: 'Innehållna aktier', sekRate: 'Egen växelkurs', currency: 'Valuta', costSek: 'Omk.belopp SEK' },
+    benTitle: '2. Förmånsvärde (inkomst av tjänst)', benHelp: 'Detta ska finnas med som lön/förmån i din deklaration. Kontrollera att din arbetsgivare har rapporterat det – annars lägger du själv till det.',
+    k4Title: '3. Bilaga K4, avsnitt A', k4Help: 'En rad per försäljning, i hela kronor. Försäljningspris efter avgifter.',
+    posTitle: 'Kvar vid årets slut (för nästa år)', none: 'Inga händelser detta år.',
+    tBen: 'Förmånsvärde totalt', tGain: 'Vinst', tLoss: 'Förlust', tNet: 'Netto',
+    sruTitle: '4. Ladda ner SRU-filer', sruHelp: 'Skapar INFO.SRU och BLANKETTER.SRU som du laddar upp i Skatteverkets e-tjänst Filöverföring. Uppgifterna används bara för att skriva filerna i din webbläsare och skickas ingenstans. Namnet måste stämma med Skatteverkets register.',
+    pnr: 'Personnummer', name: 'Namn', postnr: 'Postnummer', postort: 'Postort', sruBtn: 'Ladda ner SRU-filer', print: 'Skriv ut / spara PDF',
+    sruOk: (n) => `Klart: ${n} K4-blankett(er). Ladda upp båda filerna i Filöverföring och granska innan du skickar in.`,
+    disclaimer: 'Vestkoll är ett räknehjälpmedel, inte skatterådgivning. Du ansvarar själv för din deklaration – granska siffrorna och fråga Skatteverket eller en rådgivare om du är osäker.',
+    rates: 'Valutakurser: Sveriges Riksbank (dagliga fixingkurser). Saknas kurs en dag används senast publicerade kurs.',
+    th: { date: 'Datum', what: 'Vad', shares: 'Antal', value: 'Värde/aktie', rate: 'Kurs', sek: 'SEK', antal: 'Antal', bet: 'Beteckning', fp: 'Försäljningspris', ob: 'Omkostnadsbelopp', v: 'Vinst', f: 'Förlust', avg: 'Snittkostnad/aktie', cost: 'Omkostnadsbelopp' },
+    rsu: 'RSU vest', espp: (p) => `ESPP (köpt för ${p})`,
+    W: { FX_RECEIVABLE: 'Försäljningslikviden är omräknad med Riksbankens kurs på försäljningsdagen. Om du lät dollarna ligga kvar hos mäklaren i mer än 30 dagar blir den senare växlingen en egen valutavinst/-förlust (K4 avsnitt C). Växlade du inom 30 dagar kan du ange din egen växelkurs på raden.',
+      ESPP_ABOVE_FMV: (r) => `${r}: köpkursen är högre än marknadsvärdet (ingen förmån).` },
+  },
+  en: {
+    h1: 'K4 and taxable benefit for RSUs and ESPP – nothing gets uploaded',
+    lead: 'For people living in Sweden who receive shares from a US stock plan (Schwab, E*TRADE/Morgan Stanley at Work, Fidelity, Computershare). Enter your vests, ESPP purchases and sales, and Vestkoll computes the taxable benefit, the cost basis with the Swedish average-cost method and your K4 rows in SEK – and writes an SRU file for Skatteverket\'s file upload.',
+    b1: 'Runs entirely in your browser', b2: 'Riksbank daily rates', b3: 'Every conversion shown',
+    evTitle: '1. Your events',
+    evHelp: 'VEST = RSU release (gross shares, market value per share, shares withheld for tax if any). ESPP = plan purchase (purchase price and market value on the purchase day). SELL = sale (including sell-to-cover). BUY = ordinary purchase. HOLDING = shares you already had, with known cost basis in SEK (e.g. from earlier years, or the same share at a Swedish broker outside ISK). Amounts per share in USD unless stated.',
+    add: '+ Add row', example: 'Show example', clear: 'Clear', exportCsv: 'Save as CSV',
+    csvTitle: 'Paste or load CSV', csvHelp: 'Columns: type,date,symbol,shares,fmv,price,fees,withheldShares,sekRate,currency,costSek. Comma, semicolon or tab.',
+    importCsv: 'Load', year: 'Income year', names: 'Security name (optional, SYMBOL=Name; ...)',
+    cols: { type: 'Type', date: 'Date', symbol: 'Symbol', shares: 'Shares', fmv: 'Market value/share', price: 'Price/share', fees: 'Fees', withheldShares: 'Withheld shares', sekRate: 'Own FX rate', currency: 'Currency', costSek: 'Cost basis SEK' },
+    benTitle: '2. Taxable benefit (employment income)', benHelp: 'This must be included as salary/benefit in your tax return. Check that your employer reported it – otherwise add it yourself.',
+    k4Title: '3. Form K4, section A', k4Help: 'One row per sale, whole kronor. Sale price after fees.',
+    posTitle: 'Held at year end (for next year)', none: 'No events this year.',
+    tBen: 'Total benefit', tGain: 'Gains', tLoss: 'Losses', tNet: 'Net',
+    sruTitle: '4. Download SRU files', sruHelp: 'Creates INFO.SRU and BLANKETTER.SRU to upload in Skatteverket\'s Filöverföring e-service. These details are only used to write the files in your browser and are sent nowhere. The name must match Skatteverket\'s records.',
+    pnr: 'Personal identity number', name: 'Name', postnr: 'Postal code', postort: 'City', sruBtn: 'Download SRU files', print: 'Print / save PDF',
+    sruOk: (n) => `Done: ${n} K4 form(s). Upload both files in Filöverföring and review before submitting.`,
+    disclaimer: 'Vestkoll is a calculation aid, not tax advice. You are responsible for your tax return – review the numbers and ask Skatteverket or an adviser if unsure.',
+    rates: 'Exchange rates: Sveriges Riksbank (daily fixing). If a day has no rate, the latest published rate is used.',
+    th: { date: 'Date', what: 'What', shares: 'Shares', value: 'Value/share', rate: 'Rate', sek: 'SEK', antal: 'Qty', bet: 'Security', fp: 'Sale price', ob: 'Cost basis', v: 'Gain', f: 'Loss', avg: 'Avg cost/share', cost: 'Cost basis' },
+    rsu: 'RSU vest', espp: (p) => `ESPP (bought at ${p})`,
+    W: { FX_RECEIVABLE: 'Sale proceeds are converted at the Riksbank rate of the sale day. If you left the USD at the broker for more than 30 days, the later exchange is a separate currency gain/loss (K4 section C). If you converted within 30 days, enter your own exchange rate on the row.',
+      ESPP_ABOVE_FMV: (r) => `${r}: purchase price is above market value (no benefit).` },
+  },
+};
+
+const FIELDS = ['type', 'date', 'symbol', 'shares', 'fmv', 'price', 'fees', 'withheldShares', 'sekRate'];
+const NEEDS = { VEST: ['fmv', 'withheldShares'], ESPP: ['fmv', 'price'], SELL: ['price', 'fees', 'sekRate'],
+  BUY: ['price', 'fees'], HOLDING: ['costSek'] };
+const EXAMPLE = [
+  { type: 'VEST', date: '2026-02-25', symbol: 'GOOG', shares: 12, fmv: 182.4 },
+  { type: 'SELL', date: '2026-02-25', symbol: 'GOOG', shares: 5, price: 181.9, fees: 0.12 },
+  { type: 'ESPP', date: '2026-06-30', symbol: 'GOOG', shares: 8, price: 150.1, fmv: 176.6 },
+  { type: 'VEST', date: '2026-08-25', symbol: 'GOOG', shares: 12, fmv: 201.3, withheldShares: 5 },
+  { type: 'SELL', date: '2026-11-03', symbol: 'GOOG', shares: 10, price: 214.75, fees: 4.95 },
+];
+
+let lang = 'sv', rates = null, events = [], lastRows = [];
+const $ = (s) => document.querySelector(s);
+const t = () => T[lang];
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
+};
+const kr = (x) => Math.round(x).toLocaleString('sv-SE');
+const n2 = (x, d = 2) => Number(x).toLocaleString(lang === 'sv' ? 'sv-SE' : 'en-US', { maximumFractionDigits: d });
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t()[el.dataset.i18n]; });
+  document.querySelectorAll('.lang button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+  renderEvents(); render();
+}
+
+function renderEvents() {
+  const cols = [...FIELDS, 'costSek'];
+  $('#events thead').innerHTML = `<tr>${cols.map((c) => `<th>${esc(t().cols[c])}</th>`).join('')}<th></th></tr>`;
+  $('#events tbody').innerHTML = events.map((e, i) => `<tr>${cols.map((c) => {
+    if (c === 'type') return `<td><select data-i="${i}" data-k="type">${Object.keys(NEEDS).map((o) => `<option${o === e.type ? ' selected' : ''}>${o}</option>`).join('')}</select></td>`;
+    const used = ['date', 'symbol', 'shares'].includes(c) || (NEEDS[e.type] || []).includes(c);
+    if (!used) return '<td></td>';
+    const type = c === 'date' ? 'date' : c === 'symbol' ? 'text' : 'number';
+    return `<td><input type="${type}" ${type === 'number' ? 'step="any"' : ''} data-i="${i}" data-k="${c}" value="${esc(e[c])}"></td>`;
+  }).join('')}<td><button class="x" data-del="${i}" aria-label="remove">×</button></td></tr>`).join('');
+}
+
+function onEdit(ev) {
+  const el = ev.target, i = el.dataset.i, k = el.dataset.k;
+  if (i === undefined) return;
+  const v = el.value;
+  if (k === 'type' || k === 'date' || k === 'symbol') events[i][k] = k === 'symbol' ? v.toUpperCase() : v;
+  else if (v === '') delete events[i][k];
+  else events[i][k] = Number(v);
+  if (k === 'type') renderEvents();
+  save(); render();
+}
+
+function names() {
+  const out = {};
+  $('#names').value.split(';').forEach((p) => { const [k, ...v] = p.split('='); if (k && v.length) out[k.trim().toUpperCase()] = v.join('=').trim(); });
+  return out;
+}
+
+function save() { store.set('vk.events', events); store.set('vk.names', $('#names').value); store.set('vk.year', $('#year').value); }
+
+function render() {
+  const out = $('#out');
+  const year = Number($('#year').value);
+  lastRows = [];
+  if (!rates) { out.innerHTML = ''; return; }
+  const filled = events.filter((e) => e.date && e.symbol && e.shares);
+  if (!filled.length) { out.innerHTML = ''; return; }
+  let r;
+  try { r = compute(filled, rates); } catch (e) {
+    out.innerHTML = `<section class="card"><div class="msg err">${esc(e.message)}</div></section>`; return;
+  }
+  const ben = r.benefits.filter((b) => b.date.startsWith(`${year}-`));
+  const rows = k4Rows(r.sales, year, names());
+  lastRows = rows;
+  const sales = r.sales.filter((s) => s.date.startsWith(`${year}-`));
+  const th = t().th;
+  const totBen = ben.reduce((a, b) => a + b.benefitSek, 0);
+  const gain = rows.reduce((a, x) => a + x.vinst, 0), loss = rows.reduce((a, x) => a + x.forlust, 0);
+  out.innerHTML = `
+  <section class="card"><h2>${esc(t().benTitle)}</h2><p class="muted small">${esc(t().benHelp)}</p>
+    ${ben.length ? `<div class="totals"><div>${esc(t().tBen)}<b>${kr(totBen)} kr</b></div></div>
+    <div class="tablewrap"><table><tr><th>${th.date}</th><th>${th.what}</th><th class="n">${th.shares}</th><th class="n">${th.value}</th><th class="n">${th.rate}</th><th class="n">${th.sek}</th></tr>
+    ${ben.map((b) => `<tr><td>${b.date}</td><td>${esc(b.symbol)} · ${b.kind === 'RSU' ? t().rsu : esc(t().espp(n2(b.pricePaid)))}</td><td class="n">${n2(b.shares, 4)}</td><td class="n">${n2(b.valuePerShare)} ${b.currency}</td><td class="n">${n2(b.rate, 4)}${b.rateDate !== b.date ? ` (${b.rateDate})` : ''}</td><td class="n">${kr(b.benefitSek)}</td></tr>`).join('')}
+    </table></div>` : `<p class="muted">${esc(t().none)}</p>`}
+  </section>
+  <section class="card"><h2>${esc(t().k4Title)}</h2><p class="muted small">${esc(t().k4Help)}</p>
+    ${rows.length ? `<div class="totals"><div>${esc(t().tGain)}<b>${kr(gain)} kr</b></div><div>${esc(t().tLoss)}<b>${kr(loss)} kr</b></div><div>${esc(t().tNet)}<b>${kr(gain - loss)} kr</b></div></div>
+    <div class="tablewrap"><table><tr><th>${th.date}</th><th class="n">${th.antal}</th><th>${th.bet}</th><th class="n">${th.fp}</th><th class="n">${th.ob}</th><th class="n">${th.v}</th><th class="n">${th.f}</th><th class="n">${th.rate}</th></tr>
+    ${rows.map((x, i) => `<tr><td>${x.date}</td><td class="n" title="${n2(x.sharesExact, 6)}">${x.antal}</td><td>${esc(x.beteckning)}</td><td class="n">${kr(x.forsaljningspris)}</td><td class="n">${kr(x.omkostnadsbelopp)}</td><td class="n">${x.vinst ? kr(x.vinst) : ''}</td><td class="n">${x.forlust ? kr(x.forlust) : ''}</td><td class="n">${n2(sales[i].rate, 4)} ${sales[i].rateSource === 'Riksbank' ? '' : '*'}</td></tr>`).join('')}
+    </table></div>` : `<p class="muted">${esc(t().none)}</p>`}
+    ${r.warnings.map((w) => `<div class="msg warn small">${esc(typeof t().W[w.code] === 'function' ? t().W[w.code](w.ref) : t().W[w.code])}</div>`).join('')}
+  </section>
+  ${r.positions.length ? `<section class="card"><h2>${esc(t().posTitle)}</h2><div class="tablewrap"><table><tr><th>Symbol</th><th class="n">${th.shares}</th><th class="n">${th.cost}</th><th class="n">${th.avg}</th></tr>
+    ${r.positions.map((p) => `<tr><td>${esc(p.symbol)}</td><td class="n">${n2(p.shares, 4)}</td><td class="n">${kr(p.costSek)}</td><td class="n">${n2(p.avgCostSek)}</td></tr>`).join('')}</table></div></section>` : ''}`;
+}
+
+function download(name, bytes, type) {
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function init() {
+  lang = store.get('vk.lang', navigator.language?.startsWith('sv') ? 'sv' : 'en');
+  events = store.get('vk.events', []);
+  const thisYear = new Date().getFullYear();
+  for (let y = thisYear; y >= thisYear - 5; y--) $('#year').insertAdjacentHTML('beforeend', `<option>${y}</option>`);
+  $('#year').value = store.get('vk.year', String(new Date().getMonth() < 6 ? thisYear - 1 : thisYear));
+  $('#names').value = store.get('vk.names', '');
+
+  document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => { lang = b.dataset.lang; store.set('vk.lang', lang); applyLang(); }));
+  $('#events').addEventListener('change', onEdit);
+  $('#events').addEventListener('click', (e) => { const i = e.target.dataset.del; if (i !== undefined) { events.splice(i, 1); save(); renderEvents(); render(); } });
+  $('#add').onclick = () => { const last = events[events.length - 1]; events.push({ type: 'VEST', date: '', symbol: last?.symbol || '' }); save(); renderEvents(); };
+  $('#example').onclick = () => { events = EXAMPLE.map((e) => ({ ...e })); $('#year').value = '2026'; $('#names').value = 'GOOG=Alphabet Inc. Class C'; save(); renderEvents(); render(); };
+  $('#clear').onclick = () => { events = []; save(); renderEvents(); render(); };
+  $('#export').onclick = () => download('vestkoll-events.csv', toCsv(events), 'text/csv');
+  $('#importCsv').onclick = () => { try { events = parseCsv($('#csv').value); save(); renderEvents(); render(); } catch (e) { alertBox(e.message); } };
+  $('#csvFile').onchange = async (e) => { const f = e.target.files[0]; if (f) { $('#csv').value = await f.text(); $('#importCsv').click(); } };
+  $('#year').onchange = () => { save(); render(); };
+  $('#names').oninput = () => { save(); render(); };
+  $('#print').onclick = () => window.print();
+  $('#sru').onclick = () => {
+    const msg = $('#sruMsg');
+    try {
+      const { info, blanketter, forms } = buildSru({ rows: lastRows, year: Number($('#year').value), pnr: $('#pnr').value,
+        name: $('#nm').value, postnr: $('#postnr').value, postort: $('#postort').value });
+      download('INFO.SRU', latin1(info), 'application/octet-stream');
+      setTimeout(() => download('BLANKETTER.SRU', latin1(blanketter), 'application/octet-stream'), 300);
+      msg.innerHTML = `<div class="msg warn">${esc(t().sruOk(forms))}</div>`;
+    } catch (e) { msg.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+  };
+  applyLang();
+  fetch('data/rates.json').then((r) => r.json()).then((d) => { rates = createRates(d); render(); })
+    .catch(() => alertBox('Could not load exchange rates.'));
+}
+function alertBox(m) { $('#out').innerHTML = `<section class="card"><div class="msg err">${esc(m)}</div></section>`; }
+
+init();

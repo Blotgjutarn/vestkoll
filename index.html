@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vestkoll – K4 för RSU och ESPP</title>
+<meta name="description" content="Räkna ut K4 och förmånsvärde för RSU och ESPP från amerikanska aktieprogram. Riksbankens kurser, genomsnittsmetoden och SRU-fil. Allt räknas i din webbläsare – inget laddas upp.">
+<style>
+:root{--bg:#f7f7f4;--card:#fff;--ink:#1d2321;--muted:#5d6763;--line:#dfe3e0;--acc:#1f6f5c;--acc2:#e8f2ef;--warn:#8a5a00;--warnbg:#fff6e0;--err:#a2271c;--errbg:#fdecea}
+@media (prefers-color-scheme:dark){:root{--bg:#141816;--card:#1c211f;--ink:#e6ebe8;--muted:#9aa5a0;--line:#2e3633;--acc:#5fc2a7;--acc2:#1f2e29;--warn:#f0c062;--warnbg:#2e2614;--err:#ff8a80;--errbg:#3a1d1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header,main,footer{max-width:1100px;margin:0 auto;padding:0 16px}
+header{display:flex;justify-content:space-between;align-items:center;padding-top:20px}
+.brand{font-weight:700;font-size:20px}.brand span{color:var(--acc)}
+.lang button{background:none;border:1px solid var(--line);color:var(--ink);padding:4px 10px;border-radius:6px;cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+h1{font-size:28px;line-height:1.2;margin:28px 0 8px}
+.lead{color:var(--muted);max-width:760px;margin:0 0 16px}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.badge{background:var(--acc2);color:var(--acc);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:16px 0}
+h2{font-size:18px;margin:0 0 10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button.primary,button.sec{border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit;border:1px solid var(--acc)}
+button.primary{background:var(--acc);color:#fff}button.sec{background:none;color:var(--acc)}
+button.x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px;text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+#events input{width:100%;min-width:70px}#events input[type=date]{min-width:130px}
+textarea{width:100%;min-height:90px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.msg{border-radius:8px;padding:10px 12px;margin:8px 0}.warn{background:var(--warnbg);color:var(--warn)}.err{background:var(--errbg);color:var(--err)}
+.muted{color:var(--muted)}.small{font-size:13px}
+.totals{display:flex;gap:24px;flex-wrap:wrap;margin:8px 0 12px}.totals div b{display:block;font-size:20px}
+details summary{cursor:pointer;color:var(--acc);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.grid label{display:flex;flex-direction:column;font-size:13px;color:var(--muted)}
+footer{color:var(--muted);font-size:13px;padding-bottom:40px}
+@media print{header .lang,#input-card,#sru-card,footer,.noprint{display:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Vest<span>koll</span></div>
+  <div class="lang" role="group" aria-label="Language">
+    <button data-lang="sv" aria-pressed="true">Svenska</button>
+    <button data-lang="en" aria-pressed="false">English</button>
+  </div>
+</header>
+<main>
+  <h1 data-i18n="h1"></h1>
+  <p class="lead" data-i18n="lead"></p>
+  <div class="badges"><span class="badge" data-i18n="b1"></span><span class="badge" data-i18n="b2"></span><span class="badge" data-i18n="b3"></span></div>
+
+  <section class="card" id="input-card">
+    <h2 data-i18n="evTitle"></h2>
+    <p class="muted small" data-i18n="evHelp"></p>
+    <div class="tablewrap"><table id="events"><thead></thead><tbody></tbody></table></div>
+    <div class="row" style="margin-top:10px">
+      <button class="sec" id="add" data-i18n="add"></button>
+      <button class="sec" id="example" data-i18n="example"></button>
+      <button class="sec" id="clear" data-i18n="clear"></button>
+      <button class="sec" id="export" data-i18n="exportCsv"></button>
+    </div>
+    <details style="margin-top:12px"><summary data-i18n="csvTitle"></summary>
+      <p class="muted small" data-i18n="csvHelp"></p>
+      <textarea id="csv" placeholder="type,date,symbol,shares,fmv,price,fees,withheldShares,sekRate,currency,costSek"></textarea>
+      <div class="row"><button class="sec" id="importCsv" data-i18n="importCsv"></button><input type="file" id="csvFile" accept=".csv,.txt"></div>
+    </details>
+    <div class="grid" style="margin-top:14px">
+      <label><span data-i18n="year"></span><select id="year"></select></label>
+      <label><span data-i18n="names"></span><input id="names" placeholder="GOOG=Alphabet Inc. Class C"></label>
+    </div>
+  </section>
+
+  <div id="out"></div>
+
+  <section class="card" id="sru-card">
+    <h2 data-i18n="sruTitle"></h2>
+    <p class="muted small" data-i18n="sruHelp"></p>
+    <div class="grid">
+      <label><span data-i18n="pnr"></span><input id="pnr" autocomplete="off" placeholder="ÅÅÅÅMMDD-NNNN"></label>
+      <label><span data-i18n="name"></span><input id="nm" autocomplete="name"></label>
+      <label><span data-i18n="postnr"></span><input id="postnr" autocomplete="postal-code"></label>
+      <label><span data-i18n="postort"></span><input id="postort" autocomplete="address-level2"></label>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="primary" id="sru" data-i18n="sruBtn"></button><button class="sec" id="print" data-i18n="print"></button></div>
+    <div id="sruMsg"></div>
+  </section>
+</main>
+<footer>
+  <p data-i18n="disclaimer"></p>
+  <p data-i18n="rates"></p>
+</footer>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

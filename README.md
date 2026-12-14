@@ -9,11 +9,13 @@ och skapar SRU-filer för Skatteverkets e-tjänst Filöverföring.
 - **Inget laddas upp.** Allt räknas i din webbläsare. Dina händelser sparas bara lokalt (localStorage).
   Sidan gör inga anrop med dina uppgifter – koden här är exakt det som körs.
 - **Riksbankens dagskurser** (inbakade i `data/rates.json`), senast publicerade kurs om dagen saknar kurs.
-- **Genomsnittsmetoden** per aktie, i kronor.
+- **Genomsnittsmetoden** per aktie, i kronor – ett genomsnitt för alla depåer. Schablonmetoden (20 %) väljs per
+  försäljning när den ger högre omkostnadsbelopp, som i Skatteverkets e-tjänst.
 - **RSU:** förmån = marknadsvärdet för alla vestade aktier (även de som hålls inne för skatt);
   omkostnadsbelopp = det förmånsbeskattade värdet. Sell-to-cover redovisas som en vanlig försäljning.
 - **ESPP:** förmån = marknadsvärde − köpkurs på köpdagen; omkostnadsbelopp = marknadsvärdet.
 - **SRU-filer** (INFO.SRU + BLANKETTER.SRU, ISO-8859-1) enligt Skatteverkets fältlista för K4 (inkomstår 2026, `K4-2026P4`).
+  Importera BLANKETTER.SRU direkt i bilaga K4 i Inkomstdeklaration 1 (ersätter alla K4-uppgifter) eller via Filöverföring.
 
 > Vestkoll är ett räknehjälpmedel, inte skatterådgivning. Du ansvarar själv för din deklaration – granska
 > siffrorna och fråga Skatteverket eller en rådgivare om du är osäker.

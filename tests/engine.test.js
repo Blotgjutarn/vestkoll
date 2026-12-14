@@ -94,6 +94,25 @@ test('k4Rows rounds to whole kronor and keeps vinst/förlust consistent', () => 
   assert.equal(row.beteckning, 'Alphabet Inc. Class C (GOOG)');
   assert.equal(row.forsaljningspris - row.omkostnadsbelopp, row.vinst - row.forlust);
   assert.equal(k4Rows(r.sales, 2025).length, 0);
+  // Skatteverket: proceeds rounded down, cost rounded up
+  assert.equal(row.forsaljningspris, Math.floor(r.sales[0].proceedsSek));
+  assert.equal(row.omkostnadsbelopp, Math.ceil(r.sales[0].costSek));
+  assert.equal(row.method, 'genomsnitt');
+});
+
+test('schablonmetoden is used per sale when 20 % of proceeds beats the average cost', () => {
+  const r = compute([
+    { type: 'BUY', date: '2026-01-15', symbol: 'X', shares: 10, price: 1 },
+    { type: 'SELL', date: '2026-06-15', symbol: 'X', shares: 5, price: 100 },
+    { type: 'SELL', date: '2026-06-16', symbol: 'X', shares: 5, price: 1 },
+  ], rates);
+  const [a, b] = k4Rows(r.sales, 2026);
+  assert.equal(a.method, 'schablon');
+  assert.equal(a.omkostnadsbelopp, Math.ceil(a.forsaljningspris * 0.2));
+  assert.equal(b.method, 'genomsnitt'); // pool still reduced by the real average, not the schablon amount
+  assert.equal(b.omkostnadsbelopp, Math.ceil(r.sales[1].costSek));
+  const [c] = k4Rows(r.sales, 2026, {}, { schablon: false });
+  assert.equal(c.method, 'genomsnitt');
 });
 
 test('personnummer normalisation and Luhn check', () => {

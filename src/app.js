@@ -15,12 +15,12 @@ const T = {
     importCsv: 'Läs in', year: 'Inkomstår', names: 'Namn på aktien (valfritt, SYMBOL=Namn; ...)',
     cols: { type: 'Typ', date: 'Datum', symbol: 'Symbol', shares: 'Antal', fmv: 'Marknadsvärde/aktie', price: 'Kurs/aktie', fees: 'Avgift', withheldShares: 'Innehållna aktier', sekRate: 'Egen växelkurs', currency: 'Valuta', costSek: 'Omk.belopp SEK' },
     benTitle: '2. Förmånsvärde (inkomst av tjänst)', benHelp: 'Detta ska finnas med som lön/förmån i din deklaration. Kontrollera att din arbetsgivare har rapporterat det – annars lägger du själv till det.',
-    k4Title: '3. Bilaga K4, avsnitt A', k4Help: 'En rad per försäljning, i hela kronor. Försäljningspris efter avgifter.',
+    k4Title: '3. Bilaga K4, avsnitt A', k4Help: 'En rad per försäljning, i hela kronor (försäljningspris efter avgifter avrundat nedåt, omkostnadsbelopp uppåt, som Skatteverket anger). Alla dina depåer räknas ihop till ett genomsnitt per aktie – lägg in samma aktie på svenska depåer (utanför ISK) som HOLDING/BUY/SELL. Rader märkta S använder schablonmetoden (20 % av försäljningspriset) eftersom den gav ett högre omkostnadsbelopp – precis som Skatteverkets e-tjänst gör.',
     posTitle: 'Kvar vid årets slut (för nästa år)', none: 'Inga händelser detta år.',
     tBen: 'Förmånsvärde totalt', tGain: 'Vinst', tLoss: 'Förlust', tNet: 'Netto',
-    sruTitle: '4. Ladda ner SRU-filer', sruHelp: 'Skapar INFO.SRU och BLANKETTER.SRU som du laddar upp i Skatteverkets e-tjänst Filöverföring. Uppgifterna används bara för att skriva filerna i din webbläsare och skickas ingenstans. Namnet måste stämma med Skatteverkets register.',
+    sruTitle: '4. Ladda ner SRU-filer', sruHelp: 'Skapar INFO.SRU och BLANKETTER.SRU. Enklast: i e-tjänsten Inkomstdeklaration 1, öppna bilaga K4 och välj Importera (BLANKETTER.SRU). Obs! Importen ersätter ALLA K4-uppgifter, även förifyllda försäljningar från svenska banker – lägg in dem här också, eller lägg till dem igen efter importen. Alternativt laddar du upp båda filerna i e-tjänsten Filöverföring. Uppgifterna används bara för att skriva filerna i din webbläsare och skickas ingenstans. Namnet måste stämma med Skatteverkets register.',
     pnr: 'Personnummer', name: 'Namn', postnr: 'Postnummer', postort: 'Postort', sruBtn: 'Ladda ner SRU-filer', print: 'Skriv ut / spara PDF',
-    sruOk: (n) => `Klart: ${n} K4-blankett(er). Ladda upp båda filerna i Filöverföring och granska innan du skickar in.`,
+    sruOk: (n) => `Klart: ${n} K4-blankett(er). Importera BLANKETTER.SRU i bilaga K4 (eller ladda upp båda filerna i Filöverföring) och granska innan du skickar in.`,
     disclaimer: 'Vestkoll är ett räknehjälpmedel, inte skatterådgivning. Du ansvarar själv för din deklaration – granska siffrorna och fråga Skatteverket eller en rådgivare om du är osäker.',
     rates: 'Valutakurser: Sveriges Riksbank (dagliga fixingkurser). Saknas kurs en dag används senast publicerade kurs.',
     th: { date: 'Datum', what: 'Vad', shares: 'Antal', value: 'Värde/aktie', rate: 'Kurs', sek: 'SEK', antal: 'Antal', bet: 'Beteckning', fp: 'Försäljningspris', ob: 'Omkostnadsbelopp', v: 'Vinst', f: 'Förlust', avg: 'Snittkostnad/aktie', cost: 'Omkostnadsbelopp' },
@@ -39,12 +39,12 @@ const T = {
     importCsv: 'Load', year: 'Income year', names: 'Security name (optional, SYMBOL=Name; ...)',
     cols: { type: 'Type', date: 'Date', symbol: 'Symbol', shares: 'Shares', fmv: 'Market value/share', price: 'Price/share', fees: 'Fees', withheldShares: 'Withheld shares', sekRate: 'Own FX rate', currency: 'Currency', costSek: 'Cost basis SEK' },
     benTitle: '2. Taxable benefit (employment income)', benHelp: 'This must be included as salary/benefit in your tax return. Check that your employer reported it – otherwise add it yourself.',
-    k4Title: '3. Form K4, section A', k4Help: 'One row per sale, whole kronor. Sale price after fees.',
+    k4Title: '3. Form K4, section A', k4Help: 'One row per sale, whole kronor (sale price after fees rounded down, cost rounded up, as Skatteverket requires). All your accounts share one average cost per share – add the same share held at Swedish brokers (outside ISK) as HOLDING/BUY/SELL. Rows marked S use the standard method (20 % of the sale price) because it gave a higher cost – just like Skatteverket\'s own e-service does.',
     posTitle: 'Held at year end (for next year)', none: 'No events this year.',
     tBen: 'Total benefit', tGain: 'Gains', tLoss: 'Losses', tNet: 'Net',
-    sruTitle: '4. Download SRU files', sruHelp: 'Creates INFO.SRU and BLANKETTER.SRU to upload in Skatteverket\'s Filöverföring e-service. These details are only used to write the files in your browser and are sent nowhere. The name must match Skatteverket\'s records.',
+    sruTitle: '4. Download SRU files', sruHelp: 'Creates INFO.SRU and BLANKETTER.SRU. Easiest: in the Inkomstdeklaration 1 e-service, open form K4 and choose Importera (BLANKETTER.SRU). Note: the import REPLACES ALL K4 data, including pre-filled sales from Swedish banks – enter those here too, or add them again after importing. Alternatively upload both files in the Filöverföring e-service. These details are only used to write the files in your browser and are sent nowhere. The name must match Skatteverket\'s records.',
     pnr: 'Personal identity number', name: 'Name', postnr: 'Postal code', postort: 'City', sruBtn: 'Download SRU files', print: 'Print / save PDF',
-    sruOk: (n) => `Done: ${n} K4 form(s). Upload both files in Filöverföring and review before submitting.`,
+    sruOk: (n) => `Done: ${n} K4 form(s). Import BLANKETTER.SRU in form K4 (or upload both files in Filöverföring) and review before submitting.`,
     disclaimer: 'Vestkoll is a calculation aid, not tax advice. You are responsible for your tax return – review the numbers and ask Skatteverket or an adviser if unsure.',
     rates: 'Exchange rates: Sveriges Riksbank (daily fixing). If a day has no rate, the latest published rate is used.',
     th: { date: 'Date', what: 'What', shares: 'Shares', value: 'Value/share', rate: 'Rate', sek: 'SEK', antal: 'Qty', bet: 'Security', fp: 'Sale price', ob: 'Cost basis', v: 'Gain', f: 'Loss', avg: 'Avg cost/share', cost: 'Cost basis' },
@@ -142,7 +142,7 @@ function render() {
   <section class="card"><h2>${esc(t().k4Title)}</h2><p class="muted small">${esc(t().k4Help)}</p>
     ${rows.length ? `<div class="totals"><div>${esc(t().tGain)}<b>${kr(gain)} kr</b></div><div>${esc(t().tLoss)}<b>${kr(loss)} kr</b></div><div>${esc(t().tNet)}<b>${kr(gain - loss)} kr</b></div></div>
     <div class="tablewrap"><table><tr><th>${th.date}</th><th class="n">${th.antal}</th><th>${th.bet}</th><th class="n">${th.fp}</th><th class="n">${th.ob}</th><th class="n">${th.v}</th><th class="n">${th.f}</th><th class="n">${th.rate}</th></tr>
-    ${rows.map((x, i) => `<tr><td>${x.date}</td><td class="n" title="${n2(x.sharesExact, 6)}">${x.antal}</td><td>${esc(x.beteckning)}</td><td class="n">${kr(x.forsaljningspris)}</td><td class="n">${kr(x.omkostnadsbelopp)}</td><td class="n">${x.vinst ? kr(x.vinst) : ''}</td><td class="n">${x.forlust ? kr(x.forlust) : ''}</td><td class="n">${n2(sales[i].rate, 4)} ${sales[i].rateSource === 'Riksbank' ? '' : '*'}</td></tr>`).join('')}
+    ${rows.map((x, i) => `<tr><td>${x.date}</td><td class="n" title="${n2(x.sharesExact, 6)}">${x.antal}</td><td>${esc(x.beteckning)}</td><td class="n">${kr(x.forsaljningspris)}</td><td class="n">${kr(x.omkostnadsbelopp)}${x.method === 'schablon' ? ' S' : ''}</td><td class="n">${x.vinst ? kr(x.vinst) : ''}</td><td class="n">${x.forlust ? kr(x.forlust) : ''}</td><td class="n">${n2(sales[i].rate, 4)} ${sales[i].rateSource === 'Riksbank' ? '' : '*'}</td></tr>`).join('')}
     </table></div>` : `<p class="muted">${esc(t().none)}</p>`}
     ${r.warnings.map((w) => `<div class="msg warn small">${esc(typeof t().W[w.code] === 'function' ? t().W[w.code](w.ref) : t().W[w.code])}</div>`).join('')}
   </section>

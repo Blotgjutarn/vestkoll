@@ -112,14 +112,23 @@ function round6(x) { return Math.round(x * 1e6) / 1e6; }
 
 /**
  * K4 section A rows for one income year: one row per sale, whole kronor.
+ * Skatteverket (help text for K4 in Inkomstdeklaration 1): försäljningspris is rounded DOWN, omkostnadsbelopp UP,
+ * antal to the nearest whole number. For listed shares the cost may instead be 20 % of the proceeds
+ * (schablonmetoden); like Skatteverket's own e-service we pick the better of the two per sale (opts.schablon).
+ * This only changes the K4 row; the average-cost pool in compute() is reduced by the real average cost either way.
  * Vinst/förlust are computed from the rounded amounts so each row adds up exactly.
  * @param {object[]} sales from compute()
  * @param {number} year income year
  * @param {Record<string,string>} names symbol -> security name (beteckning)
+ * @param {{schablon?: boolean}} opts
  */
-export function k4Rows(sales, year, names = {}) {
+export function k4Rows(sales, year, names = {}, { schablon = true } = {}) {
   return sales.filter((s) => s.date.startsWith(`${year}-`)).map((s) => {
-    const proceeds = Math.round(s.proceedsSek), cost = Math.round(s.costSek);
+    const proceeds = Math.floor(s.proceedsSek + 1e-6);
+    const avgCost = Math.ceil(s.costSek - 1e-6);
+    const schablonCost = Math.ceil(Math.max(0, proceeds) * 0.2 - 1e-6);
+    const useSchablon = schablon && schablonCost > avgCost;
+    const cost = useSchablon ? schablonCost : avgCost;
     const diff = proceeds - cost;
     return {
       antal: Math.max(1, Math.round(s.shares)),
@@ -128,6 +137,7 @@ export function k4Rows(sales, year, names = {}) {
       omkostnadsbelopp: cost,
       vinst: diff > 0 ? diff : 0,
       forlust: diff < 0 ? -diff : 0,
+      method: useSchablon ? 'schablon' : 'genomsnitt',
       date: s.date,
       sharesExact: s.shares,
     };

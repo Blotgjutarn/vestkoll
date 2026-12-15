@@ -2,6 +2,7 @@ import { compute, k4Rows } from './engine.js';
 import { createRates } from './rates.js';
 import { buildSru, latin1 } from './sru.js';
 import { parseCsv, toCsv } from './csv.js';
+import { parseSchwab, isSchwabJson, isSchwabCsv } from './schwab.js';
 
 const T = {
   sv: {
@@ -12,7 +13,21 @@ const T = {
     evHelp: 'VEST = RSU som vestat (antal brutto, marknadsvärde per aktie, ev. aktier som hållits inne för skatt). ESPP = köp i aktiesparplan (köpkurs och marknadsvärde på köpdagen). SELL = försäljning (även sell-to-cover). BUY = vanligt köp. HOLDING = aktier du redan hade, med känt omkostnadsbelopp i kronor (t.ex. från tidigare år eller samma aktie på en svensk depå utanför ISK). Belopp per aktie i USD om inget annat anges.',
     add: '+ Lägg till rad', example: 'Visa exempel', clear: 'Rensa', exportCsv: 'Spara som CSV',
     csvTitle: 'Klistra in eller läs in CSV', csvHelp: 'Kolumner: type,date,symbol,shares,fmv,price,fees,withheldShares,sekRate,currency,costSek. Komma, semikolon eller tabb fungerar.',
-    importCsv: 'Läs in', year: 'Inkomstår', names: 'Namn på aktien (valfritt, SYMBOL=Namn; ...)',
+    importCsv: 'Läs in',
+    impTitle: 'Läs in från din mäklare', impHelp: 'Schwab (Equity Award Center): exportera transaktionshistoriken som JSON eller CSV och välj filen här. Schwab exporterar högst 4 år åt gången – välj flera filer om du har längre historik, dubbletter tas bort. Filen läses bara i din webbläsare.',
+    impMore: 'Fler mäklare (E*TRADE/Morgan Stanley at Work, Fidelity) kommer. Fram till dess: använd CSV-mallen nedan.',
+    impOk: (n, from, to) => `Läste in ${n} händelser från Schwab${from ? ` (${from} – ${to})` : ''}. Tidigare Schwab-rader ersattes, dina övriga rader finns kvar.`,
+    missing: 'Hade du aktier redan före den period exporten täcker? Lägg till en HOLDING-rad (datum före första händelsen) med antal och omkostnadsbelopp i kronor – t.ex. från förra årets K4 eller en äldre export.',
+    N: { RSU_NET_ONLY: 'vestningar visar bara insatta (netto) aktier. Om aktier hölls inne för skatt vid vestningen är förmånsvärdet högre än vad som visas – jämför med lönebesked/kontrolluppgift. K4 påverkas inte.',
+      DIVIDENDS: 'utdelningar hittades. De hör inte till K4 avsnitt A och deklareras separat (Vestkoll räknar inte på utdelningar ännu).',
+      SHARES_TRANSFERRED: 'överföringar av aktier till ett annat konto. Aktierna räknas fortfarande in i ditt genomsnitt – lägg in försäljningar från det kontot själv.',
+      OPTIONS_UNSUPPORTED: 'optionstransaktioner stöds inte och hoppades över.',
+      SKIPPED_INCOMPLETE: 'rader saknade uppgifter och hoppades över.',
+      UNKNOWN_DEPOSIT: 'insättningar av okänd typ hoppades över.',
+      LAPSE_NO_DETAILS: 'RSU-vestningar saknade detaljer (marknadsvärde/antal) och hoppades över.',
+      LAPSE_WITHOUT_DEPOSIT: 'RSU-vestningar hade ingen matchande insättning och lades in från vestningsraden.',
+      ESPP_COUNTS_MISMATCH: 'ESPP-köp där antalen inte gick ihop – kontrollera dem.' },
+    year: 'Inkomstår', names: 'Namn på aktien (valfritt, SYMBOL=Namn; ...)',
     cols: { type: 'Typ', date: 'Datum', symbol: 'Symbol', shares: 'Antal', fmv: 'Marknadsvärde/aktie', price: 'Kurs/aktie', fees: 'Avgift', withheldShares: 'Innehållna aktier', sekRate: 'Egen växelkurs', currency: 'Valuta', costSek: 'Omk.belopp SEK' },
     benTitle: '2. Förmånsvärde (inkomst av tjänst)', benHelp: 'Detta ska finnas med som lön/förmån i din deklaration. Kontrollera att din arbetsgivare har rapporterat det – annars lägger du själv till det.',
     k4Title: '3. Bilaga K4, avsnitt A', k4Help: 'En rad per försäljning, i hela kronor (försäljningspris efter avgifter avrundat nedåt, omkostnadsbelopp uppåt, som Skatteverket anger). Alla dina depåer räknas ihop till ett genomsnitt per aktie – lägg in samma aktie på svenska depåer (utanför ISK) som HOLDING/BUY/SELL. Rader märkta S använder schablonmetoden (20 % av försäljningspriset) eftersom den gav ett högre omkostnadsbelopp – precis som Skatteverkets e-tjänst gör.',
@@ -36,7 +51,21 @@ const T = {
     evHelp: 'VEST = RSU release (gross shares, market value per share, shares withheld for tax if any). ESPP = plan purchase (purchase price and market value on the purchase day). SELL = sale (including sell-to-cover). BUY = ordinary purchase. HOLDING = shares you already had, with known cost basis in SEK (e.g. from earlier years, or the same share at a Swedish broker outside ISK). Amounts per share in USD unless stated.',
     add: '+ Add row', example: 'Show example', clear: 'Clear', exportCsv: 'Save as CSV',
     csvTitle: 'Paste or load CSV', csvHelp: 'Columns: type,date,symbol,shares,fmv,price,fees,withheldShares,sekRate,currency,costSek. Comma, semicolon or tab.',
-    importCsv: 'Load', year: 'Income year', names: 'Security name (optional, SYMBOL=Name; ...)',
+    importCsv: 'Load',
+    impTitle: 'Import from your broker', impHelp: 'Schwab (Equity Award Center): export your transaction history as JSON or CSV and pick the file here. Schwab exports at most 4 years at a time – pick several files if your history is longer; duplicates are removed. The file is only read in your browser.',
+    impMore: 'More brokers (E*TRADE/Morgan Stanley at Work, Fidelity) are coming. Until then: use the CSV template below.',
+    impOk: (n, from, to) => `Imported ${n} events from Schwab${from ? ` (${from} – ${to})` : ''}. Earlier Schwab rows were replaced; your other rows were kept.`,
+    missing: 'Did you own shares before the period the export covers? Add a HOLDING row (dated before the first event) with the number of shares and their cost basis in SEK – e.g. from last year\'s K4 or an older export.',
+    N: { RSU_NET_ONLY: 'vests show only the deposited (net) shares. If shares were withheld for tax at vest, the benefit is higher than shown – compare with your payslip. K4 is not affected.',
+      DIVIDENDS: 'dividends found. They are not part of K4 section A and are declared separately (Vestkoll does not compute dividends yet).',
+      SHARES_TRANSFERRED: 'share transfers to another account. The shares still count in your average – add sales from that account yourself.',
+      OPTIONS_UNSUPPORTED: 'stock option transactions are not supported and were skipped.',
+      SKIPPED_INCOMPLETE: 'rows were missing data and were skipped.',
+      UNKNOWN_DEPOSIT: 'deposits of an unknown type were skipped.',
+      LAPSE_NO_DETAILS: 'RSU vests had no details (market value/shares) and were skipped.',
+      LAPSE_WITHOUT_DEPOSIT: 'RSU vests had no matching deposit and were added from the vest row.',
+      ESPP_COUNTS_MISMATCH: 'ESPP purchases whose share counts did not add up – please check them.' },
+    year: 'Income year', names: 'Security name (optional, SYMBOL=Name; ...)',
     cols: { type: 'Type', date: 'Date', symbol: 'Symbol', shares: 'Shares', fmv: 'Market value/share', price: 'Price/share', fees: 'Fees', withheldShares: 'Withheld shares', sekRate: 'Own FX rate', currency: 'Currency', costSek: 'Cost basis SEK' },
     benTitle: '2. Taxable benefit (employment income)', benHelp: 'This must be included as salary/benefit in your tax return. Check that your employer reported it – otherwise add it yourself.',
     k4Title: '3. Form K4, section A', k4Help: 'One row per sale, whole kronor (sale price after fees rounded down, cost rounded up, as Skatteverket requires). All your accounts share one average cost per share – add the same share held at Swedish brokers (outside ISK) as HOLDING/BUY/SELL. Rows marked S use the standard method (20 % of the sale price) because it gave a higher cost – just like Skatteverket\'s own e-service does.',
@@ -55,7 +84,7 @@ const T = {
 };
 
 const FIELDS = ['type', 'date', 'symbol', 'shares', 'fmv', 'price', 'fees', 'withheldShares', 'sekRate'];
-const NEEDS = { VEST: ['fmv', 'withheldShares'], ESPP: ['fmv', 'price'], SELL: ['price', 'fees', 'sekRate'],
+const NEEDS = { VEST: ['fmv', 'withheldShares'], ESPP: ['fmv', 'price', 'withheldShares'], SELL: ['price', 'fees', 'sekRate'],
   BUY: ['price', 'fees'], HOLDING: ['costSek'] };
 const EXAMPLE = [
   { type: 'VEST', date: '2026-02-25', symbol: 'GOOG', shares: 12, fmv: 182.4 },
@@ -123,7 +152,8 @@ function render() {
   if (!filled.length) { out.innerHTML = ''; return; }
   let r;
   try { r = compute(filled, rates); } catch (e) {
-    out.innerHTML = `<section class="card"><div class="msg err">${esc(e.message)}</div></section>`; return;
+    const hint = /only .* are held/.test(e.message) ? `<p class="small">${esc(t().missing)}</p>` : '';
+    out.innerHTML = `<section class="card"><div class="msg err">${esc(e.message)}</div>${hint}</section>`; return;
   }
   const ben = r.benefits.filter((b) => b.date.startsWith(`${year}-`));
   const rows = k4Rows(r.sales, year, names());
@@ -150,6 +180,34 @@ function render() {
     ${r.positions.map((p) => `<tr><td>${esc(p.symbol)}</td><td class="n">${n2(p.shares, 4)}</td><td class="n">${kr(p.costSek)}</td><td class="n">${n2(p.avgCostSek)}</td></tr>`).join('')}</table></div></section>` : ''}`;
 }
 
+const evKey = (e) => [e.type, e.date, e.symbol, e.shares, e.fmv, e.price, e.fees, e.withheldShares].join('|');
+
+/** Read one or more broker files; Schwab files replace earlier Schwab rows, generic CSV replaces everything. */
+async function importFiles(files) {
+  const texts = await Promise.all([...files].map((f) => f.text()));
+  const box = $('#impMsg');
+  try {
+    const schwab = texts.filter((x) => isSchwabJson(x) || isSchwabCsv(x));
+    if (!schwab.length) {
+      $('#csv').value = texts[0]; events = parseCsv(texts[0]);
+      box.innerHTML = ''; save(); renderEvents(); render(); return;
+    }
+    const seen = new Set(), got = [], notes = new Map();
+    let from = null, to = null;
+    for (const x of schwab) {
+      const r = parseSchwab(x);
+      if (r.from && (!from || r.from < from)) from = r.from;
+      if (r.to && (!to || r.to > to)) to = r.to;
+      for (const e of r.events) { const k = evKey(e); if (!seen.has(k)) { seen.add(k); got.push(e); } }
+      for (const n of r.notes) notes.set(n.code, (notes.get(n.code) || 0) + n.n);
+    }
+    events = [...events.filter((e) => e.src !== 'schwab'), ...got].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    box.innerHTML = `<div class="msg ok small">${esc(t().impOk(got.length, from, to))}</div>` +
+      [...notes].map(([c, n]) => `<div class="msg warn small">${n} ${esc(t().N[c] || c)}</div>`).join('');
+    save(); renderEvents(); render();
+  } catch (e) { box.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+
 function download(name, bytes, type) {
   const url = URL.createObjectURL(new Blob([bytes], { type }));
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
@@ -173,7 +231,8 @@ function init() {
   $('#clear').onclick = () => { events = []; save(); renderEvents(); render(); };
   $('#export').onclick = () => download('vestkoll-events.csv', toCsv(events), 'text/csv');
   $('#importCsv').onclick = () => { try { events = parseCsv($('#csv').value); save(); renderEvents(); render(); } catch (e) { alertBox(e.message); } };
-  $('#csvFile').onchange = async (e) => { const f = e.target.files[0]; if (f) { $('#csv').value = await f.text(); $('#importCsv').click(); } };
+  $('#csvFile').onchange = (e) => { if (e.target.files.length) importFiles(e.target.files); e.target.value = ''; };
+  $('#brokerFile').onchange = (e) => { if (e.target.files.length) importFiles(e.target.files); e.target.value = ''; };
   $('#year').onchange = () => { save(); render(); };
   $('#names').oninput = () => { save(); render(); };
   $('#print').onclick = () => window.print();

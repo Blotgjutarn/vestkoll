@@ -14,6 +14,8 @@ och skapar SRU-filer för Skatteverkets e-tjänst Filöverföring.
 - **RSU:** förmån = marknadsvärdet för alla vestade aktier (även de som hålls inne för skatt);
   omkostnadsbelopp = det förmånsbeskattade värdet. Sell-to-cover redovisas som en vanlig försäljning.
 - **ESPP:** förmån = marknadsvärde − köpkurs på köpdagen; omkostnadsbelopp = marknadsvärdet.
+- **Import från Schwab** (Equity Award Center, JSON eller CSV): vestningar (brutto/innehållna aktier), ESPP-köp,
+  återinvesterade utdelningar och försäljningar läses in direkt i webbläsaren. Flera filer slås ihop utan dubbletter.
 - **SRU-filer** (INFO.SRU + BLANKETTER.SRU, ISO-8859-1) enligt Skatteverkets fältlista för K4 (inkomstår 2026, `K4-2026P4`).
   Importera BLANKETTER.SRU direkt i bilaga K4 i Inkomstdeklaration 1 (ersätter alla K4-uppgifter) eller via Filöverföring.
 
@@ -24,7 +26,7 @@ och skapar SRU-filer för Skatteverkets e-tjänst Filöverföring.
 
 Vestkoll computes the taxable benefit and the Swedish capital gains form K4 for people in Sweden with US
 employee stock plans (RSU, ESPP), and writes SRU files for Skatteverket's file upload. Everything runs in your
-browser; nothing is uploaded. Swedish and English UI.
+browser; nothing is uploaded. Swedish and English UI. Imports Schwab Equity Award Center exports (JSON/CSV).
 
 ## Utveckling / Development
 

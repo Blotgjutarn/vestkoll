@@ -4,7 +4,8 @@
 // Event shapes (dates are 'YYYY-MM-DD', amounts per share in `currency`, default USD):
 //   VEST    {symbol, shares, fmv, withheldShares?}  RSU release. Benefit = shares * fmv (all gross shares, also
 //           those withheld for tax). Shares kept = shares - withheldShares. Cost basis = fmv (the taxed value).
-//   ESPP    {symbol, shares, price, fmv}            ESPP purchase. Benefit = (fmv - price) * shares.
+//   ESPP    {symbol, shares, price, fmv, withheldShares?} ESPP purchase. Benefit = (fmv - price) * shares (all
+//           shares bought). Shares withheld for tax (Schwab since 2025) never reach the pool.
 //           Cost basis = fmv (price paid + taxed benefit).
 //   BUY     {symbol, shares, price, fees?}          Ordinary purchase. Cost = shares * price + fees.
 //   SELL    {symbol, shares, price, fees?, sekRate?} Sale. Proceeds = shares * price - fees. sekRate = the actual
@@ -73,11 +74,14 @@ export function compute(events, rates) {
     } else if (e.type === 'ESPP') {
       const fmv = num(e.fmv, 'fmv', e), price = num(e.price, 'price', e);
       if (price > fmv + EPS) warnings.push({ code: 'ESPP_ABOVE_FMV', ref: label(e) });
+      const withheld = e.withheldShares ? num(e.withheldShares, 'withheldShares', e) : 0;
+      if (withheld < 0 || withheld > shares + EPS) throw new Error(`${label(e)}: withheldShares out of range`);
+      const kept = shares - withheld;
       const benefitSek = Math.max(0, fmv - price) * shares * fx.rate;
       benefits.push({ kind: 'ESPP', date: e.date, symbol: e.symbol, shares, valuePerShare: fmv, pricePaid: price,
         currency: e.currency, rate: fx.rate, rateDate: fx.date, benefitSek, id: e.id });
-      p.shares += shares;
-      p.costSek += shares * Math.max(fmv, price) * fx.rate;
+      p.shares += kept;
+      p.costSek += kept * Math.max(fmv, price) * fx.rate;
     } else if (e.type === 'BUY') {
       const price = num(e.price, 'price', e), fees = e.fees ? num(e.fees, 'fees', e) : 0;
       p.shares += shares;

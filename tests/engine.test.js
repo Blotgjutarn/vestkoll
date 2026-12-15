@@ -164,3 +164,10 @@ test('CSV: auto delimiter, decimal comma, round trip', async () => {
   assert.throws(() => parseCsv('date,symbol\n2026-01-01,X\n'), /type and date/);
   assert.throws(() => parseCsv('type,date,shares\nSELL,2026-01-01,abc\n'), /not a number/);
 });
+
+test('ESPP with shares withheld for tax: benefit on all shares, only net shares pooled', () => {
+  const r = compute([{ type: 'ESPP', date: '2026-06-15', symbol: 'ACME', shares: 20, price: 85, fmv: 100, withheldShares: 5 }], rates);
+  near(r.benefits[0].benefitSek, 20 * 15 * 11, 'benefit');
+  near(r.positions[0].shares, 15, 'net shares');
+  near(r.positions[0].costSek, 15 * 100 * 11, 'cost');
+});
